@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Manager Dashboard</title>
+    <style>
+        body{font-family:sans-serif;margin:20px}
+        table{border-collapse:collapse;width:100%;margin-bottom:24px}
+        td,th{border:1px solid #ccc;padding:6px;text-align:left}
+        .red{background:#fdd}
+        .yellow{background:#ffe9a8}
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<div id="login">
+    <h3>Manager login</h3>
+    <input id="em" placeholder="email">
+    <input id="pw" type="password" placeholder="password">
+    <button onclick="go()">Login</button>
+</div>
+
+<div id="app" style="display:none">
+    <h2>Today's visits</h2>
+    <p>Red = visit from too far away or fake GPS. Yellow = price changed while rep was offline.</p>
+    <table id="v"></table>
+    <h2>Today's orders</h2>
+    <table id="o"></table>
+</div>
+
+<script>
+    const sb = supabase.createClient(
+      "https://pyoafjwdrfwdnlpgfust.supabase.co",
+      "sb_publishable_Boz34Jh9MxlqpGVmHo9B-Q_PDMCQ3KA"
+    );
+
+    async function go(){
+      const {error} = await sb.auth.signInWithPassword({email: em.value, password: pw.value});
+      if(error) return alert(error.message);
+      login.style.display = "none";
+      app.style.display = "block";
+      load();
+    }
+
+    async function load(){
+      const d=new Date(); d.setHours(0,0,0,0); const since=d.toISOString();
+      const {data:vs}=await sb.from("visits").select("*, profiles(name), shops(name)").gte("captured_at",since).order("captured_at",{ascending:false});
+      const {data:os}=await sb.from("orders").select("*, profiles(name), shops(name)").gte("created_at",since).order("created_at",{ascending:false});
+
+      // প্রতিটা visit-এর ছবির জন্য ১ ঘণ্টার signed link বানাই
+      const rows=[];
+      for(const x of (vs||[])){
+        let img="";
+        if(x.photo_path){
+          const {data}=await sb.storage.from("visit-photos").createSignedUrl(x.photo_path,3600);
+          if(data) img=`<a href="${data.signedUrl}" target="_blank"><img src="${data.signedUrl}" height="60"></a>`;
+        }
+        rows.push(`<tr class="${x.flagged?'red':''}"><td>${x.profiles?.name}</td><td>${x.shops?.name}</td><td>${new Date(x.captured_at).toLocaleTimeString()}</td><td>${Math.round(x.distance_m)}</td><td>${x.flagged?'FAR / MOCK':'ok'}</td><td>${img}</td></tr>`);
+      }
+      v.innerHTML="<tr><th>Rep</th><th>Shop</th><th>Time</th><th>Distance (m)</th><th>Flag</th><th>Photo</th></tr>"+rows.join("");
+
+      o.innerHTML="<tr><th>Rep</th><th>Shop</th><th>Time</th><th>Total</th><th>Price changed</th></tr>"+
+        (os||[]).map(x=>`<tr class="${x.has_price_change?'yellow':''}"><td>${x.profiles?.name}</td><td>${x.shops?.name}</td><td>${new Date(x.created_at).toLocaleTimeString()}</td><td>${x.total}</td><td>${x.has_price_change?'yes':'no'}</td></tr>`).join("");
+    }
+</script>
+</body>
+</html>
