@@ -31,10 +31,9 @@ fun HomeScreen(vm: AppViewModel, onShopClick: (String) -> Unit) {
     ) { padding ->
         Column(Modifier.padding(padding)) {
             Text(
-                if (pending == 0) "All data synced" else "$pending item(s) waiting to sync",
-                modifier = Modifier.padding(16.dp),
-                color = if (pending == 0) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.error
+                vm.catalogStatus,
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall
             )
             LazyColumn {
                 items(shops, key = { it.id }) { shop ->

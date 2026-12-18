@@ -18,9 +18,11 @@ import com.example.fieldsales.data.OrderEntity
 import com.example.fieldsales.data.OrderItemEntity
 import com.example.fieldsales.data.ProductEntity
 import com.example.fieldsales.data.ShopEntity
+import com.example.fieldsales.data.Supabase
 import com.example.fieldsales.data.SyncRepository
 import com.example.fieldsales.data.VisitEntity
 import com.example.fieldsales.data.distanceMeters
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -42,6 +44,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var syncing by mutableStateOf(false)
         private set
+    var catalogStatus by mutableStateOf("")
+        private set
 
     val shops = db.dao().shops()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -50,7 +54,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val products = db.dao().products()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Network ferot ashle auto sync
+    // Network ফিরলে auto sync
     private val cm = app.getSystemService(ConnectivityManager::class.java)
     private val netCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) { syncNow() }
@@ -68,9 +72,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun syncNow() {
         val uid = userId ?: return
         viewModelScope.launch {
-            if (!syncMutex.tryLock()) return@launch   // already cholche
+            if (!syncMutex.tryLock()) return@launch   // আগেই চলছে
             syncing = true
-            try { sync.syncAll(uid) } finally {
+            try {
+                // ফোনে সংরক্ষিত session লোড হওয়া পর্যন্ত অপেক্ষা
+                Supabase.client.auth.awaitInitialization()
+                sync.syncAll(uid)
+            } catch (e: Exception) {
+                android.util.Log.e("SYNC", "syncNow failed", e)
+            } finally {
                 syncing = false
                 syncMutex.unlock()
             }
@@ -82,7 +92,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             loading = true
             error = null
             auth.login(email.trim(), password)
-                .onSuccess { userId = it; catalog.refresh(); syncNow() }
+                .onSuccess {
+                    userId = it
+                    catalogStatus = catalog.refresh()
+                    syncNow()
+                }
                 .onFailure {
                     android.util.Log.e("LOGIN", "failed", it)
                     error = "Login failed: ${it.message}"
@@ -93,7 +107,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshCatalog() {
         viewModelScope.launch {
-            catalog.refresh()
+            catalogStatus = "Loading..."
+            catalogStatus = catalog.refresh()
             syncNow()
         }
     }
@@ -102,6 +117,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             auth.logout()
             userId = null
+            catalogStatus = ""
         }
     }
 
