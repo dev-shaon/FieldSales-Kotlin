@@ -4,7 +4,7 @@ Offline-first app for FMCG sales reps: GPS + photo check-in, order taking, auto 
 
 ## Demo
 - APK: https://drive.google.com/file/d/1N6OuxhlqwNzLy4KuUVin4fiYKWHTTCub/view?usp=drive_link
-- Video: <Drive link>
+- Video: https://drive.google.com/file/d/1C4P8EE21OdbMbBqM8a6G9vSHWRIIKmzq/view?usp=drive_link
 
 ## Setup
 1. Create a Supabase project, run `supabase/schema.sql`, create bucket `visit-photos` (private).
