@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.fieldsales.ui.CheckInScreen
@@ -24,40 +25,48 @@ class MainActivity : ComponentActivity() {
                 val shops by vm.shops.collectAsState()
                 val products by vm.products.collectAsState()
 
-                var selectedShopId by remember { mutableStateOf<String?>(null) }
-                // check-in hoye gele (shopId, visitId) ekhane thake, order screen dekhay
-                var orderFor by remember { mutableStateOf<Pair<String, String>?>(null) }
+                // rememberSaveable: camera খোলার সময় process মরলেও screen ফেরত আসে
+                var selectedShopId by rememberSaveable { mutableStateOf<String?>(null) }
+                var visitId by rememberSaveable { mutableStateOf<String?>(null) }
+                var orderStage by rememberSaveable { mutableStateOf(false) }
+
+                fun reset() {
+                    selectedShopId = null
+                    visitId = null
+                    orderStage = false
+                }
 
                 val shop = shops.find { it.id == selectedShopId }
-                val orderShop = shops.find { it.id == orderFor?.first }
 
                 when {
                     vm.userId == null -> LoginScreen(vm)
 
-                    orderShop != null -> OrderScreen(
-                        shop = orderShop,
-                        products = products,
-                        onSave = { qty ->
-                            vm.saveOrder(orderShop, orderFor?.second, qty, products) {
-                                Toast.makeText(context, "Order saved", Toast.LENGTH_SHORT).show()
-                                orderFor = null
-                            }
-                        },
-                        onSkip = { orderFor = null }
-                    )
+                    shop != null && orderStage -> {
+                        OrderScreen(
+                            shop = shop,
+                            products = products,
+                            onSave = { qty ->
+                                vm.saveOrder(shop, visitId, qty, products) {
+                                    Toast.makeText(context, "Order saved", Toast.LENGTH_SHORT).show()
+                                    reset()
+                                }
+                            },
+                            onSkip = { reset() }
+                        )
+                    }
 
                     shop != null -> {
-                        BackHandler { selectedShopId = null }
+                        BackHandler { reset() }
                         CheckInScreen(
                             shop = shop,
                             onSave = { loc, photo ->
-                                vm.saveVisit(shop, loc, photo) { visitId ->
+                                vm.saveVisit(shop, loc, photo) { id ->
                                     Toast.makeText(context, "Visit saved", Toast.LENGTH_SHORT).show()
-                                    orderFor = shop.id to visitId
-                                    selectedShopId = null
+                                    visitId = id
+                                    orderStage = true
                                 }
                             },
-                            onBack = { selectedShopId = null }
+                            onBack = { reset() }
                         )
                     }
 

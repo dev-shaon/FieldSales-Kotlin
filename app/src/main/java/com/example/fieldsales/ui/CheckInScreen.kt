@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -30,14 +31,15 @@ fun CheckInScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var location by remember { mutableStateOf<Location?>(null) }
-    var photoPath by remember { mutableStateOf<String?>(null) }
-    var pendingFile by remember { mutableStateOf<File?>(null) }
+    // rememberSaveable: camera খোলার সময় app মেমোরি থেকে সরে গেলেও এগুলো ফেরত আসে
+    var location by rememberSaveable { mutableStateOf<Location?>(null) }
+    var photoPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPath by rememberSaveable { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val f = pendingFile
+        val f = pendingPath?.let { File(it) }
         if (ok && f != null) {
             scope.launch {
                 busy = true
@@ -51,7 +53,7 @@ fun CheckInScreen(
     fun openCamera() {
         val dir = File(context.filesDir, "visit_photos").apply { mkdirs() }
         val file = File(dir, "${UUID.randomUUID()}.jpg")
-        pendingFile = file
+        pendingPath = file.absolutePath
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         cameraLauncher.launch(uri)
     }
