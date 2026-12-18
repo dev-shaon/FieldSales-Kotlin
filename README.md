@@ -3,7 +3,7 @@
 Offline-first app for FMCG sales reps: GPS + photo check-in, order taking, auto sync, manager dashboard.
 
 ## Demo
-- APK: <GitHub release link>
+- APK: https://drive.google.com/file/d/1N6OuxhlqwNzLy4KuUVin4fiYKWHTTCub/view?usp=drive_link
 - Video: <Drive link>
 
 ## Setup
